@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>오감 톡톡! 3D 비밀상자</title>
+  
+  <!-- Tailwind CSS (CDN) -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <!-- CSS 영역 (3D 상자 및 애니메이션 스타일) -->
+  <style>
+    @keyframes wiggle {
+      0%, 100% { transform: rotate(-5deg); }
+      50% { transform: rotate(5deg); }
+    }
+    .animate-wiggle {
+      animation: wiggle 0.15s ease-in-out infinite;
+    }
+    @keyframes float-up {
+      0% { transform: translateY(20px) scale(0.8); opacity: 0; }
+      50% { opacity: 0.8; }
+      100% { transform: translateY(-60px) scale(1.5); opacity: 0; }
+    }
+    .animate-smoke {
+      animation: float-up 2s ease-in infinite;
+    }
+    @keyframes pulse-ring {
+      0% { transform: scale(0.8); opacity: 0.5; }
+      100% { transform: scale(1.5); opacity: 0; }
+    }
+    .animate-soundwave {
+      animation: pulse-ring 1s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
+    }
+    
+    /* ✨ 3D 상자 스타일 ✨ */
+    @keyframes wiggle-3d {
+      0%, 100% { transform: rotateX(-15deg) rotateY(25deg) rotateZ(0deg); }
+      25% { transform: rotateX(-15deg) rotateY(25deg) rotateZ(-5deg) translateY(-3px); }
+      75% { transform: rotateX(-15deg) rotateY(25deg) rotateZ(5deg) translateY(3px); }
+    }
+    .animate-wiggle-3d {
+      animation: wiggle-3d 0.2s ease-in-out infinite;
+    }
+    
+    /* ✨ 둥둥 떠다니는 애니메이션 추가 ✨ */
+    @keyframes float {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-10px); }
+    }
+    .animate-float {
+      animation: float 3s ease-in-out infinite;
+    }
+
+    .cube-container {
+      perspective: 1000px;
+      width: 12rem;
+      height: 12rem;
+      z-index: 10;
+    }
+    .cube {
+      width: 100%;
+      height: 100%;
+      position: relative;
+      transform-style: preserve-3d;
+      transform: rotateX(-15deg) rotateY(25deg);
+      transition: transform 0.3s;
+    }
+    
+    /* ✨ 주황색 상자 ✨ */
+    .cube-face {
+      position: absolute;
+      width: 12rem;
+      height: 12rem;
+      border: 4px solid #9a3412;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: inset 0 0 20px rgba(0,0,0,0.15);
+    }
+    .cube-front  { transform: rotateY(  0deg) translateZ(6rem); background-color: #f97316; }
+    .cube-back   { transform: rotateY(180deg) translateZ(6rem); background-color: #ea580c; }
+    .cube-right  { transform: rotateY(  90deg) translateZ(6rem); background-color: #ea580c; }
+    .cube-left   { transform: rotateY( -90deg) translateZ(6rem); background-color: #ea580c; }
+    .cube-top    { transform: rotateX(  90deg) translateZ(6rem); background-color: #fdba74; }
+    .cube-bottom { transform: rotateX( -90deg) translateZ(6rem); background-color: #7c2d12; }
+
+    /* ✨ 노란색 리본 스타일 ✨ */
+    .ribbon-v { position: absolute; width: 2rem; height: 100%; background: #facc15; left: 50%; transform: translateX(-50%); box-shadow: 2px 0 5px rgba(0,0,0,0.1); border-left: 2px solid #eab308; border-right: 2px solid #eab308; }
+    .ribbon-h { position: absolute; width: 100%; height: 2rem; background: #facc15; top: 50%; transform: translateY(-50%); box-shadow: 0 2px 5px rgba(0,0,0,0.1); border-top: 2px solid #eab308; border-bottom: 2px solid #eab308; }
+    .ribbon-bow-up {
+      position: absolute;
+      width: 8rem;
+      height: 8rem;
+      top: 50%;
+      left: 50%;
+      /* 상자 위로 세우기: X축으로 -90도 회전하고 위(Y축)로 살짝 띄움 */
+      transform: translate(-50%, -50%) rotateX(-90deg) translateY(-2rem);
+    }
+
+    /* 그림자 효과를 위한 유틸리티 클래스 */
+    .shadow-filter {
+      filter: brightness(0) drop-shadow(4px 4px 10px rgba(0,0,0,0.3));
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-amber-50 flex flex-col items-center py-10 px-4 font-sans text-gray-800">
+
+  <!-- HTML 영역 -->
+  <header class="mb-8 text-center">
+    <h1 class="text-4xl md:text-5xl font-extrabold text-orange-500 mb-2 tracking-tight drop-shadow-sm">
+      🎁 오감 톡톡! 비밀상자 🎁
+    </h1>
+    <p class="text-lg text-gray-600 font-medium">상자 안에 무엇이 들어있을까요? 오감을 이용해 맞춰보세요!</p>
+  </header>
+
+  <!-- ✨ 전체 레이아웃 래퍼 (왼쪽 메뉴 + 오른쪽 상자) ✨ -->
+  <div class="w-full max-w-6xl flex flex-col md:flex-row gap-6 md:gap-8 items-start justify-center px-2">
+    
+    <!-- ✨ 왼쪽 사이드바 (물건 선택 + 정답 액션) ✨ -->
+    <div class="w-full md:w-48 flex flex-col gap-6 shrink-0 md:mt-8">
+      <!-- 물건 선택 버튼 영역 -->
+      <div id="objectSelectorArea" class="w-full flex flex-row md:flex-col flex-wrap justify-center gap-3"></div>
+      
+      <!-- 정답 및 다음 버튼 (사이드바로 이동됨) -->
+      <div id="actionButtonsArea" class="w-full flex flex-row md:flex-col gap-3 justify-center"></div>
+    </div>
+
+    <!-- 오른쪽 메인 콘텐츠 영역 -->
+    <div class="flex flex-col items-center w-full max-w-2xl">
+      
+      <!-- 메인 디스플레이 영역 (그림자가 커진 만큼 최소 높이를 500px로 증가) -->
+      <div class="relative w-full bg-white rounded-3xl shadow-xl p-8 mb-8 flex flex-col items-center justify-center min-h-[500px] border-4 border-orange-200">
+        
+        <!-- 상단 힌트 메세지창 -->
+        <div id="hintArea" class="h-20 flex items-center justify-center w-full mb-4"></div>
+
+        <!-- 상자 및 물건 렌더링 영역 (영역 크기 확장) -->
+        <div id="boxArea" class="relative flex items-center justify-center h-96 w-full"></div>
+      </div>
+
+      <!-- 컨트롤 버튼 영역 -->
+      <div id="clueButtonsArea" class="w-full grid grid-cols-2 md:grid-cols-4 gap-4 mb-8"></div>
+
+      <!-- 정답 및 다음 버튼 -->
+      <div id="actionButtonsArea" class="flex gap-4 mb-12"></div>
+
+    </div>
+  </div>
+
+  <!-- JavaScript 영역 -->
+  <script>
+    // 1. 초기 데이터 및 상태 변수 설정 (이모지 대신 커스텀 SVG 이미지로 교체)
+    const initialObjects = [
+      { 
+        id: 1, 
+        name: "주걱", 
+        image: `<svg viewBox="0 0 100 100" width="1em" height="1em"><path d="M 35 25 C 35 5, 65 5, 65 25 C 65 45, 58 55, 55 65 L 55 85 C 55 92, 45 92, 45 85 L 45 65 C 42 55, 35 45, 35 25 Z M 48 80 A 2 4 0 1 0 52 80 A 2 4 0 1 0 48 80 Z" fill="#e5e7eb" fill-rule="evenodd"/><path d="M 40 20 L 40 45 M 44 20 L 44 45 M 48 20 L 48 45 M 52 20 L 52 45 M 56 20 L 56 45 M 60 20 L 60 45" stroke="#9a3412" stroke-width="0.5"/></svg>`, 
+        soundText: "탁탁! 슥슥! 밥 푸는 소리!", smellText: "고소하고 따뜻한 밥 냄새가 배어있어요.", touchText: "손잡이는 길쭉하고, 끝은 주걱 모양으로 넓적해요. 표면에 오돌토돌한 점들이 있어요." 
+      },
+      { 
+        id: 2, 
+        name: "슬리퍼", 
+        image: `<svg viewBox="0 0 100 100" width="1em" height="1em"><path d="M 15 65 C 10 65, 10 70, 15 70 L 85 70 C 90 70, 90 65, 85 65 Z" fill="#4a5568" stroke="#000" stroke-width="2"/><path d="M 15 60 C 10 60, 10 65, 15 65 L 85 65 C 90 65, 90 60, 85 60 Z" fill="#94a3b8" stroke="#000" stroke-width="2"/><path d="M 40 60 L 50 40 L 35 60 Z" fill="#64748b" stroke="#000" stroke-width="2"/><path d="M 40 60 L 50 40 C 65 40, 85 50, 85 60 Z" fill="#9cb4ca" stroke="#000" stroke-width="2" stroke-linejoin="round"/></svg>`, 
+        soundText: "터벅터벅! 찰싹찰싹! 걷는 소리!", smellText: "약간의 고무 냄새와 포근한 천 냄새가 나요.", touchText: "바닥은 평평하고 푹신푹신해요. 발을 쏙 넣을 수 있는 둥근 지붕이 있어요." 
+      },
+      { 
+        id: 3, 
+        name: "그릇", 
+        image: `<svg viewBox="0 0 100 100" width="1em" height="1em"><path d="M 32 75 L 35 82 C 35 85, 65 85, 65 82 L 68 75 Z" fill="#7ba0be" stroke="#000" stroke-width="2"/><path d="M 10 40 C 10 70, 32 75, 32 75 L 68 75 C 68 75, 90 70, 90 40 Z" fill="#9cb4ca" stroke="#000" stroke-width="2"/><ellipse cx="50" cy="40" rx="40" ry="10" fill="#7ba0be" stroke="#000" stroke-width="2"/><path d="M 80 48 C 80 60, 65 70, 55 72" fill="none" stroke="#fff" stroke-width="3" opacity="0.7" stroke-linecap="round"/></svg>`, 
+        soundText: "달그락 달그락! 챙그랑!", smellText: "맛있는 국이나 반찬 냄새가 났던 것 같아요.", touchText: "겉은 아주 매끄럽고 단단해요. 안쪽은 오목하게 파여 있어서 무언가를 담을 수 있어요." 
+      },
+      { 
+        id: 4, 
+        name: "옷걸이", 
+        image: `<svg viewBox="0 0 100 100" width="1em" height="1em"><path d="M 45 20 C 45 10, 55 10, 55 20 C 55 27, 50 30, 50 38 L 50 48" fill="none" stroke="#6b7280" stroke-width="3" stroke-linecap="round"/><path d="M 50 45 C 53 45, 56 47, 59 49 L 85 70 C 90 74, 85 80, 80 80 L 20 80 C 15 80, 10 74, 15 70 L 41 49 C 44 47, 47 45, 50 45 Z M 50 55 L 25 74 L 75 74 Z" fill="#de6a42" fill-rule="evenodd"/></svg>`, 
+        soundText: "찰그랑! 탁탁! 부딪히는 소리!", smellText: "특별한 냄새는 나지 않고, 차가운 냄새가 살짝 나요.", touchText: "아주 가늘고 단단한 선으로 되어 있어요. 위에는 고리 모양이고 아래는 세모 모양으로 넓어져요." 
+      }
+    ];
+
+    let objects = [...initialObjects];
+    let currentIndex = 0;
+    let activeClue = null;
+    let revealed = false;
+
+    // 2. DOM 요소 가져오기
+    const hintArea = document.getElementById('hintArea');
+    const boxArea = document.getElementById('boxArea');
+    const clueButtonsArea = document.getElementById('clueButtonsArea');
+    const actionButtonsArea = document.getElementById('actionButtonsArea');
+    const objectSelectorArea = document.getElementById('objectSelectorArea');
+
+    // 3. 소리 재생 기능 (TTS)
+    function handleSoundPlay(text) {
+      if ('speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+        const utterance = new SpeechSynthesisUtterance(text);
+        utterance.lang = 'ko-KR';
+        utterance.pitch = 1.3;
+        utterance.rate = 1.0;
+        window.speechSynthesis.speak(utterance);
+      }
+    }
+
+    // 4. 이벤트 핸들러
+    window.handleClueClick = function(clueType) {
+      if (revealed) return;
+      activeClue = clueType;
+
+      const currentObj = objects[currentIndex];
+      
+      // ✨ 모든 힌트(소리, 냄새, 만지기, 그림자)를 눌렀을 때 읽어주도록 수정 ✨
+      if (clueType === 'sound') {
+        handleSoundPlay(currentObj.soundText);
+      } else if (clueType === 'smell') {
+        handleSoundPlay(currentObj.smellText);
+      } else if (clueType === 'touch') {
+        handleSoundPlay(currentObj.touchText);
+      } else if (clueType === 'shadow') {
+        handleSoundPlay("어떤 모양의 그림자인가요?");
+      }
+      
+      render();
+    };
+
+    window.handleReveal = function() {
+      revealed = true;
+      activeClue = null;
+      handleSoundPlay(`정답은! ${objects[currentIndex].name} 입니다!`);
+      render();
+    };
+
+    window.handleNext = function() {
+      revealed = false;
+      activeClue = null;
+      currentIndex = (currentIndex + 1) % objects.length;
+      window.speechSynthesis.cancel();
+      render();
+    };
+
+    // ✨ 물건 바로가기 선택 기능 ✨
+    window.selectObject = function(index) {
+      revealed = false;
+      activeClue = null;
+      currentIndex = index;
+      window.speechSynthesis.cancel();
+      render();
+    };
+
+    // 5. 화면 렌더링 함수 (상태에 맞춰 HTML 업데이트)
+    function render() {
+      const currentObj = objects[currentIndex];
+
+      // --- 물건 선택 버튼 렌더링 (사이드바 스타일에 맞게 클래스 수정) ---
+      let selectorHtml = '';
+      objects.forEach((obj, idx) => {
+        const isSelected = idx === currentIndex;
+        // 데스크톱에서는 꽉 차는 버튼, 모바일에서는 유연한 크기
+        selectorHtml += `<button onclick="selectObject(${idx})" class="flex-1 md:flex-none w-full py-3 md:py-4 px-2 md:px-6 rounded-2xl font-extrabold text-base md:text-xl transition-all shadow-md border-2 ${isSelected ? 'bg-pink-400 text-white border-pink-500 transform scale-105 md:scale-110' : 'bg-white text-pink-500 border-pink-200 hover:bg-pink-50'}">물건 ${idx + 1}</button>`;
+      });
+      objectSelectorArea.innerHTML = selectorHtml;
+
+      // --- 힌트 영역 렌더링 ---
+      let hintHtml = '';
+      if (activeClue === 'sound') {
+        hintHtml = `<div class="bg-blue-100 text-blue-800 px-6 py-3 rounded-full text-xl font-bold animate-bounce shadow-md">🎵 ${currentObj.soundText}</div>`;
+      } else if (activeClue === 'smell') {
+        hintHtml = `<div class="bg-green-100 text-green-800 px-6 py-3 rounded-full text-xl font-bold shadow-md">👃 ${currentObj.smellText}</div>`;
+      } else if (activeClue === 'touch') {
+        hintHtml = `<div class="bg-purple-100 text-purple-800 px-6 py-3 rounded-full text-xl font-bold shadow-md">✋ ${currentObj.touchText}</div>`;
+      } else if (activeClue === 'shadow') {
+        hintHtml = `<div class="bg-gray-800 text-white px-6 py-3 rounded-full text-xl font-bold shadow-md">👤 어떤 모양의 그림자인가요?</div>`;
+      } else if (revealed) {
+        hintHtml = `<div class="bg-orange-100 text-orange-800 px-8 py-4 rounded-full text-3xl font-extrabold shadow-lg animate-pulse">🎉 정답: ${currentObj.name} 🎉</div>`;
+      }
+      hintArea.innerHTML = hintHtml;
+
+      // --- 상자 영역 렌더링 (3D 큐브 포함) ---
+      let boxHtml = '';
+      if (activeClue === 'shadow' && !revealed) {
+        // 그림자 크기를 기존 12rem에서 24rem(2배)으로 확대
+        boxHtml = `<div class="text-[24rem] leading-none select-none shadow-filter">${currentObj.image}</div>`;
+      } else if (!revealed) {
+        let wiggleClass = activeClue === 'touch' ? 'animate-wiggle-3d' : '';
+        boxHtml = `
+          <div class="relative flex items-center justify-center w-full h-full">
+            <!-- 3D 상자 아이콘 -->
+            <div class="cube-container animate-float">
+              <div class="cube ${wiggleClass}">
+                <div class="cube-face cube-front">
+                  <div class="ribbon-v"></div><div class="ribbon-h"></div>
+                  <span class="text-8xl font-black text-white drop-shadow-lg z-10 animate-bounce">?</span>
+                </div>
+                <div class="cube-face cube-back"><div class="ribbon-v"></div><div class="ribbon-h"></div></div>
+                <div class="cube-face cube-right"><div class="ribbon-v"></div><div class="ribbon-h"></div></div>
+                <div class="cube-face cube-left"><div class="ribbon-v"></div><div class="ribbon-h"></div></div>
+                <div class="cube-face cube-top">
+                  <div class="ribbon-v"></div><div class="ribbon-h"></div>
+                  <!-- 상단 입체 리본 매듭 (SVG) -->
+                  <div class="ribbon-bow-up drop-shadow-md">
+                    <svg viewBox="0 0 100 100" width="100%" height="100%">
+                      <!-- 왼쪽 꼬리 -->
+                      <path d="M 45 55 L 20 85 L 35 90 L 50 60 Z" fill="#eab308" />
+                      <!-- 오른쪽 꼬리 -->
+                      <path d="M 55 55 L 80 85 L 65 90 L 50 60 Z" fill="#eab308" />
+                      <!-- 왼쪽 리본 -->
+                      <path d="M 50 50 C 20 15, -5 40, 20 70 C 35 75, 45 60, 50 50 Z" fill="#facc15" stroke="#ca8a04" stroke-width="2" stroke-linejoin="round"/>
+                      <!-- 오른쪽 리본 -->
+                      <path d="M 50 50 C 80 15, 105 40, 80 70 C 65 75, 55 60, 50 50 Z" fill="#facc15" stroke="#ca8a04" stroke-width="2" stroke-linejoin="round"/>
+                      <!-- 가운데 매듭 -->
+                      <circle cx="50" cy="50" r="12" fill="#ca8a04" />
+                    </svg>
+                  </div>
+                </div>
+                <div class="cube-face cube-bottom"><div class="ribbon-v"></div><div class="ribbon-h"></div></div>
+              </div>
+            </div>
+        `;
+        
+        if (activeClue === 'smell') {
+          boxHtml += `
+            <div class="absolute -top-10 left-1/4 w-4 h-4 bg-green-300 rounded-full animate-smoke" style="animation-delay: 0s"></div>
+            <div class="absolute -top-10 left-1/2 w-6 h-6 bg-green-200 rounded-full animate-smoke" style="animation-delay: 0.5s"></div>
+            <div class="absolute -top-10 right-1/4 w-5 h-5 bg-green-400 rounded-full animate-smoke" style="animation-delay: 1s"></div>
+          `;
+        }
+        
+        if (activeClue === 'sound') {
+          boxHtml += `
+            <div class="absolute inset-0 flex items-center justify-center z-0">
+              <div class="absolute w-64 h-64 border-4 border-blue-400 rounded-full animate-soundwave" style="animation-delay: 0s"></div>
+              <div class="absolute w-64 h-64 border-4 border-blue-300 rounded-full animate-soundwave" style="animation-delay: 0.3s"></div>
+            </div>
+          `;
+        }
+        boxHtml += `</div>`;
+      } else if (revealed) {
+        // 정답 크기도 동일하게 24rem으로 확대 (버튼은 없지만 혹시 모를 로직을 위해 남겨둠)
+        boxHtml = `<div class="text-[24rem] leading-none select-none drop-shadow-2xl animate-bounce">${currentObj.image}</div>`;
+      }
+      boxArea.innerHTML = boxHtml;
+
+      // --- 단서 버튼 영역 렌더링 (만지기 - 소리 - 냄새 - 그림자 순서) ---
+      const disabledAttr = revealed ? 'disabled' : '';
+      const opacityClass = revealed ? 'opacity-50 cursor-not-allowed' : 'hover:-translate-y-1';
+      
+      const touchClasses = activeClue === 'touch' ? 'bg-purple-500 text-white ring-4 ring-purple-300 transform scale-105' : 'bg-purple-50 text-purple-700 hover:bg-purple-100';
+      const soundClasses = activeClue === 'sound' ? 'bg-blue-500 text-white ring-4 ring-blue-300 transform scale-105' : 'bg-blue-50 text-blue-700 hover:bg-blue-100';
+      const smellClasses = activeClue === 'smell' ? 'bg-green-500 text-white ring-4 ring-green-300 transform scale-105' : 'bg-green-50 text-green-700 hover:bg-green-100';
+      const shadowClasses = activeClue === 'shadow' ? 'bg-gray-800 text-white ring-4 ring-gray-400 transform scale-105' : 'bg-gray-100 text-gray-700 hover:bg-gray-200';
+
+      clueButtonsArea.innerHTML = `
+        <button onclick="handleClueClick('touch')" ${disabledAttr} class="py-4 px-2 rounded-2xl font-bold text-lg flex flex-col items-center justify-center gap-2 transition-all shadow-md ${touchClasses} ${opacityClass}">
+          <span class="text-3xl">✋</span> 만지기
+        </button>
+        <button onclick="handleClueClick('sound')" ${disabledAttr} class="py-4 px-2 rounded-2xl font-bold text-lg flex flex-col items-center justify-center gap-2 transition-all shadow-md ${soundClasses} ${opacityClass}">
+          <span class="text-3xl">🎵</span> 소리
+        </button>
+        <button onclick="handleClueClick('smell')" ${disabledAttr} class="py-4 px-2 rounded-2xl font-bold text-lg flex flex-col items-center justify-center gap-2 transition-all shadow-md ${smellClasses} ${opacityClass}">
+          <span class="text-3xl">👃</span> 냄새
+        </button>
+        <button onclick="handleClueClick('shadow')" ${disabledAttr} class="py-4 px-2 rounded-2xl font-bold text-lg flex flex-col items-center justify-center gap-2 transition-all shadow-md ${shadowClasses} ${opacityClass}">
+          <span class="text-3xl">👤</span> 그림자
+        </button>
+      `;
+
+      // --- 액션 버튼 렌더링 ---
+      // 학생 수업용으로 정답 확인 및 다음 버튼 제거
+      actionButtonsArea.innerHTML = '';
+    }
+
+    // 페이지 벗어날 때 음성 취소
+    window.addEventListener('beforeunload', () => {
+      if ('speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+      }
+    });
+
+    // 7. 초기 렌더링 실행
+    render();
+  </script>
+</body>
+</html>
